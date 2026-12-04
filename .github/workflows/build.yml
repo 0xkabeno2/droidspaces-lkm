@@ -3,10 +3,11 @@ name: Build lkm4ctr for 5.10.240-DragonHeart
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   DH_REPO: https://github.com/cyberknight777/dragonheart_kernel_motorola_cancunf.git
@@ -113,3 +114,13 @@ jobs:
         with:
           name: droidspaces-lkm-dragonheart
           path: dist/
+
+      - name: GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/droidspaces-lkm-dragonheart-5.10.240.zip dist/lkm4ctr.ko dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --title "Droidspaces LKM $GITHUB_REF_NAME (5.10.240-DragonHeart)" \
+            --notes "APatch/Magisk module with lkm4ctr built against DragonHeart b61eab4add71 (your exact kernel), lkm4ctr d033555d. vermagic: 5.10.240-DragonHeart SMP preempt mod_unload modversions aarch64. Only for 5.10.240-DragonHeart. First load is manual via the module's Action button; boot auto-load is opt-in (ctl.sh autoload-on) and switches itself off after a crash."
