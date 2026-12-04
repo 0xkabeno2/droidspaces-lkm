@@ -1,0 +1,6 @@
+id=droidspaces_lkm
+name=Droidspaces namespaces (DragonHeart)
+version=1.0.0
+versionCode=1
+author=0xkabeno2
+description=Loads lkm4ctr built for 5.10.240-DragonHeart: adds PID + IPC namespaces so Droidspaces can run. First load is manual (Action button); boot auto-load only after you enable it.
