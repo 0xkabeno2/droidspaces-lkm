@@ -49,22 +49,22 @@ jobs:
           git checkout -q "$(git rev-parse --verify "${DH_SHA}^{commit}")"
           git log -1 --format='%H %cd %s'
 
-      - name: Configure with the phone's own /proc/config.gz
+      - name: Configure with DragonHeart's own dragonheart_defconfig
         run: |
           export PATH=$HOME/clang/bin:$PATH
+          # The phone's /proc/config.gz does not describe the running image (it claims CFI,
+          # SCS, KASAN, KFENCE, PAGE_OWNER, IKHEADERS; the image has none of them).
+          # The source's dragonheart_defconfig matches the image, as kramel.sh builds it.
           mkdir -p out
-          cp config/dh.config out/.config
-          # debug info does not change symbol CRCs or vermagic; drop it to save hours
-          dh/scripts/config --file out/.config -d DEBUG_INFO -d DEBUG_INFO_DWARF4 -d DEBUG_INFO_DWARF5
-          # The phone's /proc/config.gz claims CFI, SCS, ThinLTO and IKHEADERS, but the running
-          # kernel image has none of them (no __cfi_slowpath, no .cfi_jt, no scs_alloc,
-          # no kheaders). Its real CRC table (ref/phone.symvers) is the ground truth.
-          dh/scripts/config --file out/.config -d CFI_CLANG -d CFI_CLANG_SHADOW -d CFI_PERMISSIVE \
-            -d SHADOW_CALL_STACK -d IKHEADERS -d LTO_CLANG_THIN -d LTO_CLANG_FULL -e LTO_NONE
+          make -C dh O=$PWD/out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- dragonheart_defconfig
+          # debug info and LTO do not change symbol CRCs; drop them to save hours
+          dh/scripts/config --file out/.config -d DEBUG_INFO -d DEBUG_INFO_DWARF4 -d DEBUG_INFO_DWARF5 \
+            -d LTO_CLANG_THIN -d LTO_CLANG_FULL -e LTO_NONE
           make -C dh O=$PWD/out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- olddefconfig
-          echo "--- config diff vs phone (expect DEBUG_INFO, CFI, SCS, LTO, IKHEADERS lines) ---"
-          diff <(grep '^CONFIG_' config/dh.config | sort) <(grep '^CONFIG_' out/.config | sort) || true
+          echo "--- config diff vs dragonheart_defconfig (expect DEBUG_INFO/LTO lines) ---"
+          diff <(grep '^CONFIG_' dh/arch/arm64/configs/dragonheart_defconfig | sort) <(grep '^CONFIG_' out/.config | sort) || true
           R=$(make -s -C dh O=$PWD/out ARCH=arm64 LLVM=1 kernelrelease | tail -1)
           echo "kernelrelease=$R"
           test "$R" = "$WANT_RELEASE"
@@ -131,4 +131,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             dist/droidspaces-lkm-dragonheart-5.10.240.zip dist/lkm4ctr.ko dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --title "Droidspaces LKM $GITHUB_REF_NAME (5.10.240-DragonHeart)" \
-            --notes "APatch/Magisk module with lkm4ctr built against DragonHeart b61eab4add71 with CFI/SCS/LTO off to match the running image; every imported CRC verified against the phone's own export table, lkm4ctr d033555d. vermagic: 5.10.240-DragonHeart SMP preempt mod_unload modversions aarch64. Only for 5.10.240-DragonHeart. First load is manual via the module's Action button; boot auto-load is opt-in (ctl.sh autoload-on) and switches itself off after a crash."
+            --notes "APatch/Magisk module with lkm4ctr built against DragonHeart b61eab4add71 using dragonheart_defconfig (matches the running image); every imported CRC verified against the phone's own export table, lkm4ctr d033555d. vermagic: 5.10.240-DragonHeart SMP preempt mod_unload modversions aarch64. Only for 5.10.240-DragonHeart. First load is manual via the module's Action button; boot auto-load is opt-in (ctl.sh autoload-on) and switches itself off after a crash."
